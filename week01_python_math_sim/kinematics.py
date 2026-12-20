@@ -16,7 +16,7 @@ def FK_2d(
     p2 = p1 + rot2d(theta1 + theta2) @ np.array([l2, 0], dtype=float)
     return (p1, p2)
 
-def IK_2(
+def IK_2d(
     x: float,
     y: float,
     l1: float,
