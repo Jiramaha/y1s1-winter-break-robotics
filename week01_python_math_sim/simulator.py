@@ -1,0 +1,97 @@
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
+import numpy as np
+
+class PlanarArmSimulator:
+    def __init__(
+        self,
+        joint_1,
+        joint_2,
+        pid_1,
+        pid_2,
+        l1: float,
+        l2: float,
+        FK_fn,
+        IK_fn,
+        dt: float = 0.02,
+        seed: int = 42
+    ) -> None:
+        self.joint_1 = joint_1
+        self.joint_2 = joint_2
+        self.pid_1 = pid_1
+        self.pid_2 = pid_2
+        self.l1 = float(l1)
+        self.l2 = float(l2)
+        self.FK_fn = FK_fn
+        self.IK_fn = IK_fn
+        self.dt = float(dt)
+        self.rng = np.random.default_rng(seed)
+
+        self.angle_1 = self.joint_1.angle
+        self.angle_2 = self.joint_2.angle
+        _, self.p2_init = self.FK_fn(self.angle_1, self.angle_2, self.l1, self.l2)
+        self.target = np.array(self.p2_init, dtype=float)
+        self.trail = []
+
+    def set_target(self, x: float, y: float):
+        dist = (float(x)**2 + float(y)**2)**0.5
+        r_min = abs(self.l1 - self.l2)
+        r_max = self.l1 + self.l2
+
+        if r_min <= dist <= r_max:
+            self.target = np.array([float(x), float(y)], dtype=float)
+        else:
+            raise ValueError("Target out of reach")
+
+    def step_physics(self):
+        theta1_goal, theta2_goal = self.IK_fn(
+            float(self.target[0]),
+            float(self.target[1]),
+            self.l1,
+            self.l2,
+        )
+
+        cmd_1 = self.pid_1.update(theta1_goal, self.angle_1, self.dt)
+        cmd_2 = self.pid_2.update(theta2_goal, self.angle_2, self.dt)
+
+        self.angle_1 = self.joint_1.step(cmd_1, self.dt, self.rng)
+        self.angle_2 = self.joint_2.step(cmd_2, self.dt, self.rng)
+
+        p1, p2 = self.FK_fn(self.angle_1, self.angle_2, self.l1, self.l2)
+        self.trail.append(p2)
+        return (p1, p2)
+
+    def run(self):
+        fig, ax = plt.subplots(figsize=(6, 6))
+        limit = (self.l1 + self.l2) * 1.15
+        ax.set_xlim(-limit, limit)
+        ax.set_ylim(-limit, limit)
+        ax.set_aspect("equal")
+        ax.grid(True, alpha=0.3)
+        ax.set_title("2D Planar Arm Kinematics + PID (Click to Set Target)")
+
+        (arm_line,) = ax.plot([], [], "-o", lw=3, markersize=6, label="Arm")
+        (trail_line,) = ax.plot([], [], ":", lw=1.5, alpha=0.7, label="Trail")
+        (target_pt,) = ax.plot([], [], "rx", markersize=10, mew=2, label="Target")
+        ax.legend(loc="upper right")
+
+        def on_click(event) -> None:
+            if event.inaxes == ax and event.xdata is not None and event.ydata is not None:
+                self.set_target(event.xdata, event.ydata)
+
+        fig.canvas.mpl_connect("button_press_event", on_click)
+        
+        def update(_frame):
+            p1, p2 = self.step_physics()
+            xs = [0.0, p1[0], p2[0]]
+            ys = [0.0, p1[1], p2[1]]
+            arm_line.set_data(xs, ys)
+            target_pt.set_data([self.target[0]], [self.target[1]])
+            if self.trail:
+                arr = np.array(self.trail)
+                trail_line.set_data(arr[:, 0], arr[:, 1])
+            return arm_line, trail_line, target_pt
+
+        # Keep a reference to anim so garbage collection doesn't stop the timer
+        self._anim = FuncAnimation(fig, update, interval=int(self.dt * 1000), blit=False)
+        plt.show()
