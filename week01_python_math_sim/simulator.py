@@ -58,9 +58,10 @@ class PlanarArmSimulator:
         self.measured_1 = self.joint_1.step(cmd_1, self.dt, self.rng)
         self.measured_2 = self.joint_2.step(cmd_2, self.dt, self.rng)
 
-        p1, p2 = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
-        self.trail.append(p2)
-        return (p1, p2)
+        p1_true, p2_true = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
+        p1_meas, p2_meas = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
+        self.trail.append(p2_true)
+        return (p1_true, p2_true), (p1_meas, p2_meas)
 
     def run(self):
         fig, ax = plt.subplots(figsize=(6, 6))
@@ -71,7 +72,8 @@ class PlanarArmSimulator:
         ax.grid(True, alpha=0.3)
         ax.set_title("2D Planar Arm Kinematics + PID (Click to Set Target)")
 
-        (arm_line,) = ax.plot([], [], "-o", lw=3, markersize=6, label="Arm")
+        (true_arm_line,) = ax.plot([], [], "-o", lw=3, markersize=6, alpha=1.0, label="True Arm")
+        (measured_arm_line,) = ax.plot([], [], "--o", lw=3, markersize=6, alpha=0.5, label="Measured Arm")
         (trail_line,) = ax.plot([], [], ":", lw=1.5, alpha=0.7, label="Trail")
         (target_pt,) = ax.plot([], [], "rx", markersize=10, mew=2, label="Target")
         ax.legend(loc="upper right")
@@ -83,15 +85,14 @@ class PlanarArmSimulator:
         fig.canvas.mpl_connect("button_press_event", on_click)
         
         def update(_frame):
-            p1, p2 = self.step_physics()
-            xs = [0.0, p1[0], p2[0]]
-            ys = [0.0, p1[1], p2[1]]
-            arm_line.set_data(xs, ys)
+            (p1_true, p2_true), (p1_meas, p2_meas) = self.step_physics()
+            true_arm_line.set_data([0.0, p1_true[0], p2_true[0]], [0.0, p1_true[1], p2_true[1]])
+            measured_arm_line.set_data([0.0, p1_meas[0], p2_meas[0]], [0.0, p1_meas[1], p2_meas[1]])
             target_pt.set_data([self.target[0]], [self.target[1]])
             if self.trail:
                 arr = np.array(self.trail, dtype=float)
                 trail_line.set_data(arr[:, 0], arr[:, 1])
-            return arm_line, trail_line, target_pt
+            return true_arm_line, measured_arm_line, trail_line, target_pt
 
         # Keep a reference to anim so garbage collection doesn't stop the timer
         self._anim = FuncAnimation(fig, update, interval=int(self.dt * 1000), blit=False)
