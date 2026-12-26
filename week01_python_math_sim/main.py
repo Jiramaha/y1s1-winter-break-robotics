@@ -9,28 +9,28 @@ def main():
     l2 = 1.0
     dt = 0.02
 
-    limits = JointLimits(-np.pi, np.pi)
-
     joint_1 = RobotJoint(
         name="shoulder",
         motor=Motor("shoulder motor", max_speed=4.0),
         sensor=Sensor("shoulder sensor", noise_std=0.0),
-        limits=limits,
+        limits=JointLimits(-np.pi*3/4, np.pi*3/4),
         initial_angle=0.0
     )
     joint_2 = RobotJoint(
         name="elbow",
         motor=Motor("elbow motor", max_speed=4.0),
         sensor=Sensor("elbow sensor", noise_std=0.0),
-        limits=limits,
+        limits=JointLimits(-np.pi, np.pi),
         initial_angle=0.0
     )
 
     pid_1 = PIDController(
-        gains=PIDGains(6.0, 0.4, 0.8)
+        gains=PIDGains(6.0, 0.4, 0.8),
+        max_integral=10.0
     )
     pid_2 = PIDController(
-        gains=PIDGains(6.0, 0.4, 0.8)
+        gains=PIDGains(6.0, 0.4, 0.8),
+        max_integral=10.0
     )
 
     sim = PlanarArmSimulator(

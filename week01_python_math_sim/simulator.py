@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+from collections import deque
 import numpy as np
 
 class PlanarArmSimulator:
@@ -27,11 +28,11 @@ class PlanarArmSimulator:
         self.dt = float(dt)
         self.rng = np.random.default_rng(seed)
 
-        self.angle_1 = self.joint_1.angle
-        self.angle_2 = self.joint_2.angle
-        _, self.p2_init = self.FK_fn(self.angle_1, self.angle_2, self.l1, self.l2)
+        self.measured_1 = self.joint_1.angle
+        self.measured_2 = self.joint_2.angle
+        _, self.p2_init = self.FK_fn(self.measured_1, self.measured_2, self.l1, self.l2)
         self.target = np.array(self.p2_init, dtype=float)
-        self.trail = []
+        self.trail = deque(maxlen=50)
 
     def set_target(self, x: float, y: float):
         dist = (float(x)**2 + float(y)**2)**0.5
@@ -51,13 +52,13 @@ class PlanarArmSimulator:
             self.l2,
         )
 
-        cmd_1 = self.pid_1.update(theta1_goal, self.angle_1, self.dt)
-        cmd_2 = self.pid_2.update(theta2_goal, self.angle_2, self.dt)
+        cmd_1 = self.pid_1.update(theta1_goal, self.measured_1, self.dt)
+        cmd_2 = self.pid_2.update(theta2_goal, self.measured_2, self.dt)
 
-        self.angle_1 = self.joint_1.step(cmd_1, self.dt, self.rng)
-        self.angle_2 = self.joint_2.step(cmd_2, self.dt, self.rng)
+        self.measured_1 = self.joint_1.step(cmd_1, self.dt, self.rng)
+        self.measured_2 = self.joint_2.step(cmd_2, self.dt, self.rng)
 
-        p1, p2 = self.FK_fn(self.angle_1, self.angle_2, self.l1, self.l2)
+        p1, p2 = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
         self.trail.append(p2)
         return (p1, p2)
 
@@ -88,7 +89,7 @@ class PlanarArmSimulator:
             arm_line.set_data(xs, ys)
             target_pt.set_data([self.target[0]], [self.target[1]])
             if self.trail:
-                arr = np.array(self.trail)
+                arr = np.array(self.trail, dtype=float)
                 trail_line.set_data(arr[:, 0], arr[:, 1])
             return arm_line, trail_line, target_pt
 
