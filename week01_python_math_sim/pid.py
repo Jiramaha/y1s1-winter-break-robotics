@@ -32,7 +32,7 @@ class PIDController:
         self._integral += error * dt
         i_err = self.gains.Ki * self._integral
 
-        if self._prev_measurement is None: d_err = 0.0
+        if self._prev_error is None: d_err = 0.0
         else: d_err = self.gains.Kd * (error - self._prev_error) / dt
         self._prev_error = error
 
