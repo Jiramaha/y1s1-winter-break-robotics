@@ -11,7 +11,7 @@ def FK_2d(
     l1: float,
     l2: float,
 ) -> tuple[np.ndarray, np.ndarray]:
-    p0 = np.array([0, 0])
+    p0 = np.array([0, 0], dtype=float)
     p1 = p0 + rot2d(theta1) @ np.array([l1, 0], dtype=float)
     p2 = p1 + rot2d(theta1 + theta2) @ np.array([l2, 0], dtype=float)
     return (p1, p2)

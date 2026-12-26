@@ -16,14 +16,14 @@ def main():
         motor=Motor("shoulder motor", max_speed=4.0),
         sensor=Sensor("shoulder sensor", noise_std=0.0),
         limits=limits,
-        initial_angle=0
+        initial_angle=0.0
     )
     joint_2 = RobotJoint(
         name="elbow",
         motor=Motor("elbow motor", max_speed=4.0),
         sensor=Sensor("elbow sensor", noise_std=0.0),
         limits=limits,
-        initial_angle=0
+        initial_angle=0.0
     )
 
     pid_1 = PIDController(

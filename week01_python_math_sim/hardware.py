@@ -34,7 +34,7 @@ class RobotJoint:
         motor: Motor,
         sensor: Sensor,
         limits: JointLimits,
-        initial_angle = 0.0,
+        initial_angle: float = 0.0,
     ) -> None:
         self.name = name
         self.motor = motor
@@ -52,6 +52,7 @@ class RobotJoint:
 
         if not self.limits.min_angle < self.angle < self.limits.max_angle:
             self.speed = 0.0
+            self.motor.speed = 0.0
             self.angle = float(np.clip(self.angle, self.limits.min_angle, self.limits.max_angle))
         
         return self.sensor.read(self.angle, rng)
