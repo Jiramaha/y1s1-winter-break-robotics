@@ -1,6 +1,8 @@
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+from matplotlib.widgets import Button, Slider
 from collections import deque
+from week01_python_math_sim.pid import PIDGains
 import numpy as np
 
 class PlanarArmSimulator:
@@ -32,7 +34,7 @@ class PlanarArmSimulator:
         self.measured_2 = self.joint_2.angle
         _, self.p2_init = self.FK_fn(self.measured_1, self.measured_2, self.l1, self.l2)
         self.target = np.array(self.p2_init, dtype=float)
-        self.trail = deque(maxlen=50)
+        self.trail = deque(maxlen=100)
 
     def set_target(self, x: float, y: float):
         dist = (float(x)**2 + float(y)**2)**0.5
@@ -59,12 +61,14 @@ class PlanarArmSimulator:
         self.measured_2 = self.joint_2.step(cmd_2, self.dt, self.rng)
 
         p1_true, p2_true = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
-        p1_meas, p2_meas = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
+        p1_meas, p2_meas = self.FK_fn(self.measured_1, self.measured_2, self.l1, self.l2)
         self.trail.append(p2_true)
         return (p1_true, p2_true), (p1_meas, p2_meas)
 
     def run(self):
-        fig, ax = plt.subplots(figsize=(6, 6))
+        fig, ax = plt.subplots(figsize=(7.5, 6.8))
+        fig.subplots_adjust(bottom=0.30)
+
         limit = (self.l1 + self.l2) * 1.15
         ax.set_xlim(-limit, limit)
         ax.set_ylim(-limit, limit)
@@ -78,9 +82,54 @@ class PlanarArmSimulator:
         (target_pt,) = ax.plot([], [], "rx", markersize=10, mew=2, label="Target")
         ax.legend(loc="upper right")
 
+        ax_kp = fig.add_axes([0.18, 0.17, 0.64, 0.03])
+        ax_ki = fig.add_axes([0.18, 0.12, 0.64, 0.03])
+        ax_kd = fig.add_axes([0.18, 0.07, 0.64, 0.03])
+
+        init_gains = PIDGains(self.pid_1.gains.Kp, self.pid_1.gains.Ki, self.pid_1.gains.Kd)
+        slider_kp = Slider(ax_kp, "Kp", 0.0, 10.0, valinit=init_gains.Kp, valstep=0.05)
+        slider_ki = Slider(ax_ki, "Ki", 0.0, 2.0, valinit=init_gains.Ki, valstep=0.02)
+        slider_kd = Slider(ax_kd, "Kd", 0.0, 1.5, valinit=init_gains.Kd, valstep=0.01)
+
+        def on_gains_change(_val) -> None:
+            for pid in (self.pid_1, self.pid_2):
+                pid.gains.Kp = float(slider_kp.val)
+                pid.gains.Ki = float(slider_ki.val)
+                pid.gains.Kd = float(slider_kd.val)
+                pid._integral = 0.0
+
+        slider_kp.on_changed(on_gains_change)
+        slider_ki.on_changed(on_gains_change)
+        slider_kd.on_changed(on_gains_change)
+
+        ax_reset = fig.add_axes([0.84, 0.015, 0.12, 0.035])
+        reset_button = Button(ax_reset, "Reset PID")
+
+        def on_reset(_event) -> None:
+            self.pid_1.gains = init_gains
+            self.pid_1.reset()
+            self.pid_2.gains = init_gains
+            self.pid_2.reset()
+            self.trail.clear()
+
+            slider_kp.eventson = False
+            slider_ki.eventson = False
+            slider_kd.eventson = False
+            slider_kp.reset()
+            slider_ki.reset()
+            slider_kd.reset()
+            slider_kp.eventson = True
+            slider_ki.eventson = True
+            slider_kd.eventson = True
+
+        reset_button.on_clicked(on_reset)
+
         def on_click(event) -> None:
             if event.inaxes == ax and event.xdata is not None and event.ydata is not None:
-                self.set_target(event.xdata, event.ydata)
+                try:
+                    self.set_target(event.xdata, event.ydata)
+                except ValueError:
+                    print("Out of Reach")
 
         fig.canvas.mpl_connect("button_press_event", on_click)
         
@@ -96,4 +145,5 @@ class PlanarArmSimulator:
 
         # Keep a reference to anim so garbage collection doesn't stop the timer
         self._anim = FuncAnimation(fig, update, interval=int(self.dt * 1000), blit=False)
+        self._widgets = (slider_kp, slider_ki, slider_kd, reset_button)
         plt.show()
