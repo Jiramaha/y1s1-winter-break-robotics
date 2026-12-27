@@ -13,7 +13,7 @@ def main():
         name="shoulder",
         motor=Motor("shoulder motor", max_speed=4.0),
         sensor=Sensor("shoulder sensor", noise_std=0.0),
-        limits=JointLimits(-np.pi*3/4, np.pi*3/4),
+        limits=JointLimits(-np.pi, np.pi),
         initial_angle=0.0
     )
     joint_2 = RobotJoint(
@@ -25,12 +25,13 @@ def main():
     )
 
     pid_1 = PIDController(
-        gains=PIDGains(6.0, 0.4, 0.8),
-        max_integral=10.0
+        gains=PIDGains(2.5, 0.4, 0.8),
+        max_integral=2.0
     )
+
     pid_2 = PIDController(
-        gains=PIDGains(6.0, 0.4, 0.8),
-        max_integral=10.0
+        gains=PIDGains(2.5, 0.4, 0.8),
+        max_integral=2.0
     )
 
     sim = PlanarArmSimulator(
