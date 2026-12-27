@@ -15,12 +15,10 @@ class Sensor:
     def __init__(self, name: str, noise_std: float = 0.0) -> None:
         self.name = name
         self.noise_std = float(noise_std)
-        self._last_reading = 0.0
 
     def read(self, true_value: float, rng: np.random.Generator | None = None) -> float:
         noise = rng.normal(0.0, self.noise_std) if (rng is not None and self.noise_std > 0.0) else 0.0
-        self._last_reading = float(true_value + noise)
-        return self._last_reading
+        return float(true_value + noise)
 
 @dataclass
 class JointLimits:
@@ -50,7 +48,7 @@ class RobotJoint:
         self.speed = self.motor.set_speed(command_speed)
         self.angle += self.speed * dt
 
-        if not self.limits.min_angle < self.angle < self.limits.max_angle:
+        if not self.limits.min_angle <= self.angle <= self.limits.max_angle:
             self.speed = 0.0
             self.motor.speed = 0.0
             self.angle = float(np.clip(self.angle, self.limits.min_angle, self.limits.max_angle))

@@ -26,7 +26,7 @@ def IK_2d(
     if not (l1 - l2)**2 <= (x**2 + y**2) <= (l1 + l2)**2:
         raise ValueError("Out of range")
     
-    cos_t2 = (x**2 + y**2 - l1**2 -l2**2) / (2 * l1 * l2)
+    cos_t2 = (x**2 + y**2 - l1**2 - l2**2) / (2 * l1 * l2)
     cos_t2 = float(np.clip(cos_t2, -1.0, 1.0))
     sin_t2_sq = max(0.0, 1.0 - cos_t2**2)
     sin_t2 = np.sqrt(sin_t2_sq) if elbow_down else -np.sqrt(sin_t2_sq)

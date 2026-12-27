@@ -12,25 +12,25 @@ def main():
     joint_1 = RobotJoint(
         name="shoulder",
         motor=Motor("shoulder motor", max_speed=4.0),
-        sensor=Sensor("shoulder sensor", noise_std=0.0),
+        sensor=Sensor("shoulder sensor", noise_std=0.01),
         limits=JointLimits(-np.pi, np.pi),
         initial_angle=0.0
     )
     joint_2 = RobotJoint(
         name="elbow",
         motor=Motor("elbow motor", max_speed=4.0),
-        sensor=Sensor("elbow sensor", noise_std=0.0),
+        sensor=Sensor("elbow sensor", noise_std=0.01),
         limits=JointLimits(-np.pi, np.pi),
         initial_angle=0.0
     )
 
     pid_1 = PIDController(
-        gains=PIDGains(2.5, 0.4, 0.8),
+        gains=PIDGains(5, 0.1, 0.4),
         max_integral=2.0
     )
 
     pid_2 = PIDController(
-        gains=PIDGains(2.5, 0.4, 0.8),
+        gains=PIDGains(5.0, 0.1, 0.4),
         max_integral=2.0
     )
 

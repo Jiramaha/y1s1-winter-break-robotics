@@ -37,8 +37,10 @@ class PIDController:
             self._integral = float(np.clip(self._integral, -self.max_integral, self.max_integral))
         i_err = self.gains.Ki * self._integral
 
-        if self._prev_measured is None: d_err = 0.0
-        else: d_err = -self.gains.Kd * (measured - self._prev_measured) / dt
+        if self._prev_measured is None:
+            d_err = 0.0
+        else:
+            d_err = -self.gains.Kd * (measured - self._prev_measured) / dt
         self._prev_measured = measured
 
         output = p_err + i_err + d_err
