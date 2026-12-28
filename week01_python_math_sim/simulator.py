@@ -129,7 +129,7 @@ class PlanarArmSimulator:
                 try:
                     self.set_target(event.xdata, event.ydata)
                 except ValueError:
-                    print("Out of Reach")
+                    print("Target out of reach")
 
         fig.canvas.mpl_connect("button_press_event", on_click)
         
