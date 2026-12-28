@@ -35,6 +35,16 @@ class PlanarArmSimulator:
         _, self.p2_init = self.FK_fn(self.measured_1, self.measured_2, self.l1, self.l2)
         self.target = np.array(self.p2_init, dtype=float)
         self.trail = deque(maxlen=100)
+        self.time_step = 0.0
+        self.time_hist = deque(maxlen=self.trail.maxlen)
+
+        self.j1_true_hist = deque(maxlen=self.trail.maxlen)
+        self.j1_meas_hist = deque(maxlen=self.trail.maxlen)
+        self.j1_goal_hist = deque(maxlen=self.trail.maxlen)
+
+        self.j2_true_hist = deque(maxlen=self.trail.maxlen)
+        self.j2_meas_hist = deque(maxlen=self.trail.maxlen)
+        self.j2_goal_hist = deque(maxlen=self.trail.maxlen)
 
     def set_target(self, x: float, y: float):
         dist = (float(x)**2 + float(y)**2)**0.5
@@ -62,25 +72,58 @@ class PlanarArmSimulator:
 
         p1_true, p2_true = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
         p1_meas, p2_meas = self.FK_fn(self.measured_1, self.measured_2, self.l1, self.l2)
+        
         self.trail.append(p2_true)
+        self.time_step += self.dt
+        self.time_hist.append(self.time_step)
+
+        self.j1_true_hist.append(self.joint_1.angle)
+        self.j1_meas_hist.append(self.measured_1)
+        self.j1_goal_hist.append(theta1_goal)
+
+        self.j2_true_hist.append(self.joint_2.angle)
+        self.j2_meas_hist.append(self.measured_2)
+        self.j2_goal_hist.append(theta2_goal)
+
         return (p1_true, p2_true), (p1_meas, p2_meas)
 
     def run(self):
-        fig, ax = plt.subplots(figsize=(7.5, 6.8))
-        fig.subplots_adjust(bottom=0.30)
+        fig = plt.figure(figsize=(13, 6.8))
+        gs = fig.add_gridspec(2, 2, width_ratios=[1.2, 1.0], bottom=0.30, hspace=0.35, wspace=0.25)
+
+        ax_arm = fig.add_subplot(gs[:, 0])
+        ax_j1 = fig.add_subplot(gs[0, 1])
+        ax_j2 = fig.add_subplot(gs[1, 1])
 
         limit = (self.l1 + self.l2) * 1.15
-        ax.set_xlim(-limit, limit)
-        ax.set_ylim(-limit, limit)
-        ax.set_aspect("equal")
-        ax.grid(True, alpha=0.3)
-        ax.set_title("2D Planar Arm Kinematics + PID (Click to Set Target)")
+        ax_arm.set_xlim(-limit, limit)
+        ax_arm.set_ylim(-limit, limit)
+        ax_arm.set_aspect("equal")
+        ax_arm.grid(True, alpha=0.3)
+        ax_arm.set_title("2D Planar Arm Kinematics + PID (Click to Set Target)")
 
-        (true_arm_line,) = ax.plot([], [], "-o", lw=3, markersize=6, alpha=1.0, label="True Arm")
-        (measured_arm_line,) = ax.plot([], [], "--o", lw=3, markersize=6, alpha=0.5, label="Measured Arm")
-        (trail_line,) = ax.plot([], [], ":", lw=1.5, alpha=0.7, label="Trail")
-        (target_pt,) = ax.plot([], [], "rx", markersize=10, mew=2, label="Target")
-        ax.legend(loc="upper right")
+        (true_arm_line,) = ax_arm.plot([], [], "-o", lw=3, markersize=6, alpha=1.0, label="True Arm")
+        (measured_arm_line,) = ax_arm.plot([], [], "--o", lw=3, markersize=6, alpha=0.5, label="Measured Arm")
+        (trail_line,) = ax_arm.plot([], [], ":", lw=1.5, alpha=0.7, label="Trail")
+        (target_pt,) = ax_arm.plot([], [], "rx", markersize=10, mew=2, label="Target")
+        ax_arm.legend(loc="upper right")
+        
+        for plot_ax, title in ((ax_j1, "Joint 1 (Shoulder)"), (ax_j2, "Joint 2 (Elbow)")):
+            plot_ax.set_title(title)
+            plot_ax.set_ylabel("Angle (rad)")
+            plot_ax.set_ylim(-np.pi * 1.05, np.pi * 1.05)
+            plot_ax.grid(True, alpha=0.3)
+        ax_j2.set_xlabel("Time (s)")
+
+        (j1_true_line,) = ax_j1.plot([], [], label="True", lw=2)
+        (j1_meas_line,) = ax_j1.plot([], [], "--", label="Measured", alpha=0.7)
+        (j1_goal_line,) = ax_j1.plot([], [], ":", label="Target", color="red", lw=2)
+        ax_j1.legend(loc="upper right", fontsize="small")
+
+        (j2_true_line,) = ax_j2.plot([], [], label="True", lw=2)
+        (j2_meas_line,) = ax_j2.plot([], [], "--", label="Measured", alpha=0.7)
+        (j2_goal_line,) = ax_j2.plot([], [], ":", label="Target", color="red", lw=2)
+        ax_j2.legend(loc="upper right", fontsize="small")
 
         ax_kp = fig.add_axes([0.18, 0.17, 0.64, 0.03])
         ax_ki = fig.add_axes([0.18, 0.12, 0.64, 0.03])
@@ -125,7 +168,7 @@ class PlanarArmSimulator:
         reset_button.on_clicked(on_reset)
 
         def on_click(event) -> None:
-            if event.inaxes == ax and event.xdata is not None and event.ydata is not None:
+            if event.inaxes == ax_arm and event.xdata is not None and event.ydata is not None:
                 try:
                     self.set_target(event.xdata, event.ydata)
                 except ValueError:
@@ -141,7 +184,26 @@ class PlanarArmSimulator:
             if self.trail:
                 arr = np.array(self.trail, dtype=float)
                 trail_line.set_data(arr[:, 0], arr[:, 1])
-            return true_arm_line, measured_arm_line, trail_line, target_pt
+
+            if self.time_hist:
+                t = list(self.time_hist)
+                j1_true_line.set_data(t, self.j1_true_hist)
+                j1_meas_line.set_data(t, self.j1_meas_hist)
+                j1_goal_line.set_data(t, self.j1_goal_hist)
+
+                j2_true_line.set_data(t, self.j2_true_hist)
+                j2_meas_line.set_data(t, self.j2_meas_hist)
+                j2_goal_line.set_data(t, self.j2_goal_hist)
+
+                t_min, t_max = t[0], max(t[-1], t[0] + self.dt)
+                ax_j1.set_xlim(t_min, t_max)
+                ax_j2.set_xlim(t_min, t_max)
+            
+            return (
+                true_arm_line, measured_arm_line, trail_line, target_pt,
+                j1_true_line, j1_meas_line, j1_goal_line,
+                j2_true_line, j2_meas_line, j2_goal_line,
+            )
 
         # Keep a reference to anim so garbage collection doesn't stop the timer
         self._anim = FuncAnimation(fig, update, interval=int(self.dt * 1000), blit=False)
