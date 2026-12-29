@@ -25,6 +25,7 @@ class PlanarArmSimulator:
         self.pid_2 = pid_2
         self.l1 = float(l1)
         self.l2 = float(l2)
+        self.elbow_down = True
         self.FK_fn = FK_fn
         self.IK_fn = IK_fn
         self.dt = float(dt)
@@ -46,15 +47,23 @@ class PlanarArmSimulator:
         self.j2_meas_hist = deque(maxlen=self.trail.maxlen)
         self.j2_goal_hist = deque(maxlen=self.trail.maxlen)
 
-    def set_target(self, x: float, y: float):
-        dist = (float(x)**2 + float(y)**2)**0.5
-        r_min = abs(self.l1 - self.l2)
-        r_max = self.l1 + self.l2
+    def _angle_in_limits(self, angle: float, limits) -> bool:
+        return limits.min_angle <= angle <= limits.max_angle
 
-        if r_min <= dist <= r_max:
-            self.target = np.array([float(x), float(y)], dtype=float)
-        else:
-            raise ValueError("Target out of reach")
+    def set_target(self, x: float, y: float):
+        x, y = float(x), float(y)
+        for config in (self.elbow_down, not self.elbow_down):
+            try:
+                t1, t2 = self.IK_fn(x, y, self.l1, self.l2, config)
+            except ValueError:
+                raise ValueError("Out of reach")
+            
+            if self._angle_in_limits(t1, self.joint_1.limits) and self._angle_in_limits(t2, self.joint_2.limits):
+                self.target = np.array([x, y], dtype=float)
+                self.elbow_down = config
+                return
+        
+        raise ValueError("Violates joint limits")
 
     def step_physics(self):
         theta1_goal, theta2_goal = self.IK_fn(
@@ -62,6 +71,7 @@ class PlanarArmSimulator:
             float(self.target[1]),
             self.l1,
             self.l2,
+            self.elbow_down
         )
 
         cmd_1 = self.pid_1.update(theta1_goal, self.measured_1, self.dt)
@@ -180,10 +190,7 @@ class PlanarArmSimulator:
 
         def on_click(event) -> None:
             if event.inaxes == ax_arm and event.xdata is not None and event.ydata is not None:
-                try:
-                    self.set_target(event.xdata, event.ydata)
-                except ValueError:
-                    print("Target out of reach")
+                self.set_target(event.xdata, event.ydata)
 
         fig.canvas.mpl_connect("button_press_event", on_click)
         
