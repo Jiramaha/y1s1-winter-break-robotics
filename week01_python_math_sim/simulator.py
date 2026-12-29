@@ -114,9 +114,8 @@ class PlanarArmSimulator:
 
         (true_arm_line,) = ax_arm.plot([], [], "-o", lw=3, markersize=6, alpha=1.0, label="True Arm")
         (measured_arm_line,) = ax_arm.plot([], [], "--o", lw=3, markersize=6, alpha=0.5, label="Measured Arm")
-        (trail_line,) = ax_arm.plot([], [], ":", lw=1.5, alpha=0.7, label="Trail")
-        (target_pt,) = ax_arm.plot([], [], "rx", markersize=10, mew=2, label="Target")
-        ax_arm.legend(loc="upper right")
+        (trail_line,) = ax_arm.plot([], [], ":", lw=1.5, c="red", alpha=0.7)
+        (target_pt,) = ax_arm.plot([], [], "rx", markersize=10, mew=2)
 
         t1 = np.linspace(self.joint_1.limits.min_angle, self.joint_1.limits.max_angle)
         t2 = np.linspace(self.joint_2.limits.min_angle, self.joint_2.limits.max_angle)
@@ -125,9 +124,10 @@ class PlanarArmSimulator:
         ys = self.l1 * np.sin(T1) + self.l2 * np.sin(T1 + T2)
         ax_arm.scatter(
             xs.ravel(), ys.ravel(),
-            s=4, c="tab:green", alpha=0.5, edgecolors="none",
+            s=4, c="tab:green", alpha=0.3, edgecolors="none",
             zorder=0, label="Workspace"
         )
+        ax_arm.legend(loc="upper right")
 
         for plot_ax, title in ((ax_j1, "Joint 1 (Shoulder)"), (ax_j2, "Joint 2 (Elbow)")):
             plot_ax.set_title(title)
@@ -150,10 +150,10 @@ class PlanarArmSimulator:
         ax_ki = fig.add_axes([0.18, 0.12, 0.64, 0.03])
         ax_kd = fig.add_axes([0.18, 0.07, 0.64, 0.03])
 
-        init_gains = PIDGains(self.pid_1.gains.Kp, self.pid_1.gains.Ki, self.pid_1.gains.Kd)
-        slider_kp = Slider(ax_kp, "Kp", 0.0, 10.0, valinit=init_gains.Kp, valstep=0.05)
-        slider_ki = Slider(ax_ki, "Ki", 0.0, 2.0, valinit=init_gains.Ki, valstep=0.02)
-        slider_kd = Slider(ax_kd, "Kd", 0.0, 1.5, valinit=init_gains.Kd, valstep=0.01)
+        init_gains = (self.pid_1.gains.Kp, self.pid_1.gains.Ki, self.pid_1.gains.Kd)
+        slider_kp = Slider(ax_kp, "Kp", 0.0, 10.0, valinit=init_gains[0], valstep=0.05)
+        slider_ki = Slider(ax_ki, "Ki", 0.0, 2.0, valinit=init_gains[1], valstep=0.02)
+        slider_kd = Slider(ax_kd, "Kd", 0.0, 1.5, valinit=init_gains[2], valstep=0.01)
 
         def on_gains_change(_val) -> None:
             for pid in (self.pid_1, self.pid_2):
@@ -170,9 +170,9 @@ class PlanarArmSimulator:
         reset_button = Button(ax_reset, "Reset PID")
 
         def on_reset(_event) -> None:
-            self.pid_1.gains = init_gains
+            self.pid_1.gains = PIDGains(*init_gains)
             self.pid_1.reset()
-            self.pid_2.gains = init_gains
+            self.pid_2.gains = PIDGains(*init_gains)
             self.pid_2.reset()
             self.trail.clear()
 
@@ -190,7 +190,10 @@ class PlanarArmSimulator:
 
         def on_click(event) -> None:
             if event.inaxes == ax_arm and event.xdata is not None and event.ydata is not None:
-                self.set_target(event.xdata, event.ydata)
+                try:
+                    self.set_target(event.xdata, event.ydata)
+                except ValueError as message:
+                    print(message)
 
         fig.canvas.mpl_connect("button_press_event", on_click)
         
