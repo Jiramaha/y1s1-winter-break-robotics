@@ -38,17 +38,19 @@ class PlanarArmSimulator:
         self.target = np.array(self.p2_init, dtype=float)
         self.theta1_goal = self.measured_1
         self.theta2_goal = self.measured_2
-        self.trail = deque(maxlen=100)
+        deque_len = 100
+        self.trail_x = deque(maxlen=deque_len)
+        self.trail_y = deque(maxlen=deque_len)
         self.time_step = 0.0
-        self.time_hist = deque(maxlen=self.trail.maxlen)
+        self.time_hist = deque(maxlen=deque_len)
 
-        self.j1_true_hist = deque(maxlen=self.trail.maxlen)
-        self.j1_meas_hist = deque(maxlen=self.trail.maxlen)
-        self.j1_goal_hist = deque(maxlen=self.trail.maxlen)
+        self.j1_true_hist = deque(maxlen=deque_len)
+        self.j1_meas_hist = deque(maxlen=deque_len)
+        self.j1_goal_hist = deque(maxlen=deque_len)
 
-        self.j2_true_hist = deque(maxlen=self.trail.maxlen)
-        self.j2_meas_hist = deque(maxlen=self.trail.maxlen)
-        self.j2_goal_hist = deque(maxlen=self.trail.maxlen)
+        self.j2_true_hist = deque(maxlen=deque_len)
+        self.j2_meas_hist = deque(maxlen=deque_len)
+        self.j2_goal_hist = deque(maxlen=deque_len)
 
     def _angle_in_limits(self, angle: float, limits) -> bool:
         return limits.min_angle <= angle <= limits.max_angle
@@ -79,7 +81,8 @@ class PlanarArmSimulator:
         p1_true, p2_true = self.FK_fn(self.joint_1.angle, self.joint_2.angle, self.l1, self.l2)
         p1_meas, p2_meas = self.FK_fn(self.measured_1, self.measured_2, self.l1, self.l2)
         
-        self.trail.append(p2_true)
+        self.trail_x.append(p2_true[0])
+        self.trail_y.append(p2_true[1])
         self.time_step += self.dt
         self.time_hist.append(self.time_step)
 
@@ -125,12 +128,14 @@ class PlanarArmSimulator:
         )
         ax_arm.legend(loc="upper right")
 
+        window = self.trail_x.maxlen * self.dt
         for plot_ax, title in ((ax_j1, "Joint 1 (Shoulder)"), (ax_j2, "Joint 2 (Elbow)")):
             plot_ax.set_title(title)
             plot_ax.set_ylabel("Angle (rad)")
             plot_ax.set_ylim(-pi * 1.05, pi * 1.05)
+            plot_ax.set_xlim(-window, 0.0)
             plot_ax.grid(True, alpha=0.3)
-        ax_j2.set_xlabel("Time (s)")
+        ax_j2.set_xlabel("Relative Time (s)")
 
         (j1_true_line,) = ax_j1.plot([], [], label="True", lw=2)
         (j1_meas_line,) = ax_j1.plot([], [], "--", label="Measured", alpha=0.7)
@@ -170,7 +175,8 @@ class PlanarArmSimulator:
             self.pid_1.reset()
             self.pid_2.gains = PIDGains(*init_gains)
             self.pid_2.reset()
-            self.trail.clear()
+            self.trail_x.clear()
+            self.trail_y.clear()
 
             slider_kp.eventson = False
             slider_ki.eventson = False
@@ -188,6 +194,7 @@ class PlanarArmSimulator:
             if event.inaxes == ax_arm and event.xdata is not None and event.ydata is not None:
                 try:
                     self.set_target(event.xdata, event.ydata)
+                    target_pt.set_data([self.target[0]], [self.target[1]])
                 except ValueError as message:
                     print(message)
 
@@ -197,24 +204,20 @@ class PlanarArmSimulator:
             (p1_true, p2_true), (p1_meas, p2_meas) = self.step_physics()
             true_arm_line.set_data([0.0, p1_true[0], p2_true[0]], [0.0, p1_true[1], p2_true[1]])
             measured_arm_line.set_data([0.0, p1_meas[0], p2_meas[0]], [0.0, p1_meas[1], p2_meas[1]])
-            target_pt.set_data([self.target[0]], [self.target[1]])
-            if self.trail:
-                arr = np.array(self.trail, dtype=float)
-                trail_line.set_data(arr[:, 0], arr[:, 1])
+            
+            if self.trail_x and self.trail_y:
+                trail_line.set_data(self.trail_x, self.trail_y)
 
             if self.time_hist:
-                t = list(self.time_hist)
-                j1_true_line.set_data(t, self.j1_true_hist)
-                j1_meas_line.set_data(t, self.j1_meas_hist)
-                j1_goal_line.set_data(t, self.j1_goal_hist)
+                t_now = self.time_hist[-1]
+                t_rel = [t - t_now for t in self.time_hist]
+                j1_true_line.set_data(t_rel, self.j1_true_hist)
+                j1_meas_line.set_data(t_rel, self.j1_meas_hist)
+                j1_goal_line.set_data(t_rel, self.j1_goal_hist)
 
-                j2_true_line.set_data(t, self.j2_true_hist)
-                j2_meas_line.set_data(t, self.j2_meas_hist)
-                j2_goal_line.set_data(t, self.j2_goal_hist)
-
-                t_min, t_max = t[0], max(t[-1], t[0] + self.dt)
-                ax_j1.set_xlim(t_min, t_max)
-                ax_j2.set_xlim(t_min, t_max)
+                j2_true_line.set_data(t_rel, self.j2_true_hist)
+                j2_meas_line.set_data(t_rel, self.j2_meas_hist)
+                j2_goal_line.set_data(t_rel, self.j2_goal_hist)
             
             return (
                 true_arm_line, measured_arm_line, trail_line, target_pt,
@@ -223,6 +226,6 @@ class PlanarArmSimulator:
             )
 
         # Keep a reference to anim so garbage collection doesn't stop the timer
-        self._anim = FuncAnimation(fig, update, interval=int(self.dt * 1000), blit=False)
+        self._anim = FuncAnimation(fig, update, interval=int(self.dt * 1000), blit=True, cache_frame_data=False)
         self._widgets = (slider_kp, slider_ki, slider_kd, reset_button)
         plt.show()
