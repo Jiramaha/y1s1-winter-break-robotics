@@ -107,7 +107,18 @@ class PlanarArmSimulator:
         (trail_line,) = ax_arm.plot([], [], ":", lw=1.5, alpha=0.7, label="Trail")
         (target_pt,) = ax_arm.plot([], [], "rx", markersize=10, mew=2, label="Target")
         ax_arm.legend(loc="upper right")
-        
+
+        t1 = np.linspace(self.joint_1.limits.min_angle, self.joint_1.limits.max_angle)
+        t2 = np.linspace(self.joint_2.limits.min_angle, self.joint_2.limits.max_angle)
+        T1, T2 = np.meshgrid(t1, t2)
+        xs = self.l1 * np.cos(T1) + self.l2 * np.cos(T1 + T2)
+        ys = self.l1 * np.sin(T1) + self.l2 * np.sin(T1 + T2)
+        ax_arm.scatter(
+            xs.ravel(), ys.ravel(),
+            s=4, c="tab:green", alpha=0.5, edgecolors="none",
+            zorder=0, label="Workspace"
+        )
+
         for plot_ax, title in ((ax_j1, "Joint 1 (Shoulder)"), (ax_j2, "Joint 2 (Elbow)")):
             plot_ax.set_title(title)
             plot_ax.set_ylabel("Angle (rad)")
