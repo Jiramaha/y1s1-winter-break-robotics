@@ -13,7 +13,7 @@ def main():
         name="shoulder",
         motor=Motor("shoulder motor", max_speed=4.0),
         sensor=Sensor("shoulder sensor", noise_std=0.01),
-        limits=JointLimits(-np.pi, np.pi),
+        limits=JointLimits(-np.pi * 0.75, np.pi * 0.75),
         initial_angle=0.0
     )
     joint_2 = RobotJoint(
