@@ -20,7 +20,7 @@ def main():
         name="elbow",
         motor=Motor("elbow motor", max_speed=4.0),
         sensor=Sensor("elbow sensor", noise_std=0.01),
-        limits=JointLimits(-np.pi, np.pi),
+        limits=JointLimits(-np.pi * 0.9, np.pi * 0.9),
         initial_angle=0.0
     )
 
