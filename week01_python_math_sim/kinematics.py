@@ -23,7 +23,8 @@ def IK_2d(
     l2: float,
     elbow_down: bool = True,
 ) -> tuple[float, float]:
-    if not (l1 - l2)**2 <= (x**2 + y**2) <= (l1 + l2)**2:
+    err = 1e-9
+    if not (l1 - l2)**2 - err <= (x**2 + y**2) <= (l1 + l2)**2 + err:
         raise ValueError("Out of range")
     
     cos_t2 = (x**2 + y**2 - l1**2 - l2**2) / (2 * l1 * l2)
