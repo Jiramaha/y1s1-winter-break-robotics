@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 import math
-import numpy as np
 
 @dataclass
 class PIDGains:
@@ -28,13 +27,13 @@ class PIDController:
             raise ValueError("dt must be a finite positive number")
 
         error = float(target - measured)
-        error = (error + np.pi) % (2.0 * np.pi) - np.pi
+        error = (error + math.pi) % (2.0 * math.pi) - math.pi
 
         p_err = self.gains.Kp * error
 
         self._integral += error * dt
         if self.max_integral is not None:
-            self._integral = float(np.clip(self._integral, -self.max_integral, self.max_integral))
+            self._integral = float(max(-self.max_integral, min(self._integral, self.max_integral)))
         i_err = self.gains.Ki * self._integral
 
         if self._prev_measured is None:

@@ -8,7 +8,7 @@ class Motor:
         self.speed = 0.0
 
     def set_speed(self, speed: float) -> float:
-        self.speed = float(np.clip(speed, -self.max_speed, self.max_speed))
+        self.speed = float(max(-self.max_speed, min(speed, self.max_speed)))
         return self.speed
 
 class Sensor:
@@ -38,7 +38,7 @@ class RobotJoint:
         self.motor = motor
         self.sensor = sensor
         self.limits = limits
-        self.angle = float(np.clip(initial_angle, limits.min_angle, limits.max_angle))
+        self.angle = float(max(limits.min_angle, min(initial_angle, limits.max_angle)))
         self.speed = 0.0
 
     def step(self, command_speed: float, dt: float, rng: np.random.Generator | None = None) -> float:
@@ -51,6 +51,6 @@ class RobotJoint:
         if not self.limits.min_angle <= self.angle <= self.limits.max_angle:
             self.speed = 0.0
             self.motor.speed = 0.0
-            self.angle = float(np.clip(self.angle, self.limits.min_angle, self.limits.max_angle))
+            self.angle = float(max(self.limits.min_angle, min(self.angle, self.limits.max_angle)))
         
         return self.sensor.read(self.angle, rng)

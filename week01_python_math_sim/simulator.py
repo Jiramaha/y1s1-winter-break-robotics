@@ -4,6 +4,7 @@ from matplotlib.widgets import Button, Slider
 from collections import deque
 from week01_python_math_sim.pid import PIDGains
 import numpy as np
+from math import pi
 
 class PlanarArmSimulator:
     def __init__(
@@ -35,6 +36,8 @@ class PlanarArmSimulator:
         self.measured_2 = self.joint_2.angle
         _, self.p2_init = self.FK_fn(self.measured_1, self.measured_2, self.l1, self.l2)
         self.target = np.array(self.p2_init, dtype=float)
+        self.theta1_goal = self.measured_1
+        self.theta2_goal = self.measured_2
         self.trail = deque(maxlen=100)
         self.time_step = 0.0
         self.time_hist = deque(maxlen=self.trail.maxlen)
@@ -60,22 +63,15 @@ class PlanarArmSimulator:
             
             if self._angle_in_limits(t1, self.joint_1.limits) and self._angle_in_limits(t2, self.joint_2.limits):
                 self.target = np.array([x, y], dtype=float)
+                self.theta1_goal, self.theta2_goal = t1, t2
                 self.elbow_down = config
                 return
         
         raise ValueError("Violates joint limits")
 
     def step_physics(self):
-        theta1_goal, theta2_goal = self.IK_fn(
-            float(self.target[0]),
-            float(self.target[1]),
-            self.l1,
-            self.l2,
-            self.elbow_down
-        )
-
-        cmd_1 = self.pid_1.update(theta1_goal, self.measured_1, self.dt)
-        cmd_2 = self.pid_2.update(theta2_goal, self.measured_2, self.dt)
+        cmd_1 = self.pid_1.update(self.theta1_goal, self.measured_1, self.dt)
+        cmd_2 = self.pid_2.update(self.theta2_goal, self.measured_2, self.dt)
 
         self.measured_1 = self.joint_1.step(cmd_1, self.dt, self.rng)
         self.measured_2 = self.joint_2.step(cmd_2, self.dt, self.rng)
@@ -89,11 +85,11 @@ class PlanarArmSimulator:
 
         self.j1_true_hist.append(self.joint_1.angle)
         self.j1_meas_hist.append(self.measured_1)
-        self.j1_goal_hist.append(theta1_goal)
+        self.j1_goal_hist.append(self.theta1_goal)
 
         self.j2_true_hist.append(self.joint_2.angle)
         self.j2_meas_hist.append(self.measured_2)
-        self.j2_goal_hist.append(theta2_goal)
+        self.j2_goal_hist.append(self.theta2_goal)
 
         return (p1_true, p2_true), (p1_meas, p2_meas)
 
@@ -132,7 +128,7 @@ class PlanarArmSimulator:
         for plot_ax, title in ((ax_j1, "Joint 1 (Shoulder)"), (ax_j2, "Joint 2 (Elbow)")):
             plot_ax.set_title(title)
             plot_ax.set_ylabel("Angle (rad)")
-            plot_ax.set_ylim(-np.pi * 1.05, np.pi * 1.05)
+            plot_ax.set_ylim(-pi * 1.05, pi * 1.05)
             plot_ax.grid(True, alpha=0.3)
         ax_j2.set_xlabel("Time (s)")
 
